@@ -65,6 +65,29 @@ io.on("connection", (socket) => {
     socket.emit("partner-left");
   });
 
+  socket.on("report-user", (reason) => {
+  const partnerId = partners.get(socket.id);
+
+  if (!partnerId) return;
+
+  const allowedReasons = [
+    "Abusive behavior",
+    "Harassment",
+    "Inappropriate content",
+    "Spam",
+    "Other"
+  ];
+
+  if (!allowedReasons.includes(reason)) return;
+
+  console.log("User report:", {
+    reportedUser: partnerId,
+    reason: reason,
+    time: new Date().toISOString()
+  });
+
+  socket.emit("report-submitted");
+});
   socket.on("disconnect", () => {
     if (waitingUser?.id === socket.id) {
       waitingUser = null;
