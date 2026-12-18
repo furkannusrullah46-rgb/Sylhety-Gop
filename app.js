@@ -16,8 +16,14 @@ let isMatched = false;
 let isSearching = false;
 let waitingForNext = false;
 
+const messageElements = new Map();
+
+const reactionEmojis = ["❤️", "😂", "😍", "😢", "🔥"];
+
+// Show information
 function showMessage(text) {
   messages.innerHTML = "";
+  messageElements.clear();
 
   const p = document.createElement("p");
   p.className = "empty";
@@ -26,9 +32,19 @@ function showMessage(text) {
   messages.appendChild(p);
 }
 
-function addChatMessage(text, own = false) {
+// Create message
+function addChatMessage(text, own = false, messageId = null) {
+  const id = messageId || (
+    Date.now().toString() +
+    Math.random().toString(36).slice(2)
+  );
+
   const row = document.createElement("div");
   row.className = own ? "message-row own" : "message-row";
+
+  const container = document.createElement("div");
+  container.className = "message-container";
+  container.dataset.messageId = id;
 
   const bubble = document.createElement("div");
   bubble.className = own
@@ -37,15 +53,78 @@ function addChatMessage(text, own = false) {
 
   bubble.textContent = text;
 
-  row.appendChild(bubble);
+  // Reaction display
+  const reactionDisplay = document.createElement("div");
+  reactionDisplay.className = "reaction-display";
+
+  // Emoji picker
+  const emojiBar = document.createElement("div");
+  emojiBar.className = "emoji-picker";
+  emojiBar.style.display = "none";
+
+  reactionEmojis.forEach((emoji) => {
+    const button = document.createElement("button");
+
+    button.type = "button";
+    button.textContent = emoji;
+    button.className = "reaction-button";
+
+    button.addEventListener("click", (event) => {
+      event.stopPropagation();
+
+      if (!isMatched) return;
+
+      socket.emit("message-reaction", {
+        messageId: id,
+        emoji: emoji
+      });
+
+      emojiBar.style.display = "none";
+    });
+
+    emojiBar.appendChild(button);
+  });
+
+  // Tap message to open emoji picker
+  bubble.addEventListener("click", () => {
+    const isOpen = emojiBar.style.display === "flex";
+
+    document.querySelectorAll(".emoji-picker").forEach((bar) => {
+      bar.style.display = "none";
+    });
+
+    emojiBar.style.display = isOpen ? "none" : "flex";
+  });
+
+  container.appendChild(bubble);
+  container.appendChild(emojiBar);
+  container.appendChild(reactionDisplay);
+
+  row.appendChild(container);
   messages.appendChild(row);
+
+  messageElements.set(id, reactionDisplay);
 
   messages.scrollTop = messages.scrollHeight;
 }
 
+// Apply reaction
+function applyReaction(data) {
+  if (!data || !data.messageId || !data.emoji) return;
+
+  const reactionDisplay = messageElements.get(data.messageId);
+
+  if (!reactionDisplay) return;
+
+  reactionDisplay.textContent = data.emoji;
+  reactionDisplay.style.display = "inline-block";
+}
+
+// Reset chat
 function resetChat() {
   isMatched = false;
   isSearching = false;
+  waitingForNext = false;
 
   startBtn.disabled = false;
   nextBtn.disabled = true;
@@ -55,6 +134,7 @@ function resetChat() {
   messageInput.value = "";
 }
 
+// Search for partner
 function startSearching() {
   isMatched = false;
   isSearching = true;
@@ -65,6 +145,7 @@ function startSearching() {
   disconnectBtn.disabled = true;
 
   statusText.textContent = "নতুন বন্ধু খোঁজা হচ্ছে...";
+
   showMessage("একজন নতুন বন্ধুর জন্য অপেক্ষা করুন...");
 
   socket.emit("find-partner");
@@ -82,16 +163,17 @@ nextBtn.addEventListener("click", () => {
   if (!isMatched) return;
 
   waitingForNext = true;
-
   isMatched = false;
   isSearching = true;
 
   nextBtn.disabled = true;
   reportBtn.disabled = true;
   disconnectBtn.disabled = true;
+
   messageInput.value = "";
 
   statusText.textContent = "নতুন বন্ধু খোঁজা হচ্ছে...";
+
   showMessage("নতুন বন্ধুর জন্য অপেক্ষা করুন...");
 
   socket.emit("next-partner");
@@ -99,13 +181,14 @@ nextBtn.addEventListener("click", () => {
 
 // Disconnect
 disconnectBtn.addEventListener("click", () => {
-  waitingForNext = false;
+  if (!isMatched && !isSearching) return;
 
   socket.emit("next-partner");
 
   resetChat();
 
-  statusText.textContent = "আপনি চ্যাট থেকে বের হয়েছেন।";
+  statusText.textContent = "আপনি চ্যাট থেকে বের হয়েছেন.";
+
   showMessage("চ্যাট শেষ হয়েছে। আবার শুরু করতে Start Chat চাপুন।");
 });
 
@@ -142,7 +225,7 @@ reportBtn.addEventListener("click", () => {
   socket.emit("report-user", reason);
 });
 
-// Send Message
+// Send message
 chatForm.addEventListener("submit", (event) => {
   event.preventDefault();
 
@@ -155,9 +238,16 @@ chatForm.addEventListener("submit", (event) => {
     return;
   }
 
-  socket.emit("chat-message", message);
+  const messageId =
+    Date.now().toString() +
+    Math.random().toString(36).slice(2);
 
-  addChatMessage(message, true);
+  socket.emit("chat-message", {
+    messageId: messageId,
+    text: message
+  });
+
+  addChatMessage(message, true, messageId);
 
   messageInput.value = "";
 });
@@ -165,6 +255,7 @@ chatForm.addEventListener("submit", (event) => {
 // Searching
 socket.on("searching", () => {
   isSearching = true;
+
   statusText.textContent = "নতুন বন্ধু খোঁজা হচ্ছে...";
 });
 
@@ -184,13 +275,15 @@ socket.on("matched", () => {
   showMessage("চ্যাট শুরু হয়েছে। বন্ধুকে হ্যালো বলুন!");
 });
 
-// Partner Left
+// Partner left
 socket.on("partner-left", () => {
   if (waitingForNext) {
     waitingForNext = false;
     startSearching();
     return;
   }
+
+  if (!isMatched && !isSearching) return;
 
   resetChat();
 
@@ -199,17 +292,24 @@ socket.on("partner-left", () => {
   showMessage("বন্ধু চলে গেছেন। আবার Start Chat চাপুন।");
 });
 
-// Receive Message
-socket.on("chat-message", (message) => {
-  addChatMessage(message, false);
+// Receive message
+socket.on("chat-message", (data) => {
+  if (!data || typeof data.text !== "string") return;
+
+  addChatMessage(data.text, false, data.messageId);
 });
 
-// Report Submitted
+// Receive reaction
+socket.on("message-reaction", (data) => {
+  applyReaction(data);
+});
+
+// Report submitted
 socket.on("report-submitted", () => {
   alert("আপনার রিপোর্ট গ্রহণ করা হয়েছে। ধন্যবাদ!");
 });
 
-// Online Users
+// Online users
 socket.on("online-users", (count) => {
   if (onlineUsers) {
     onlineUsers.textContent = count;
