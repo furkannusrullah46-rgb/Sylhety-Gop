@@ -53,6 +53,86 @@ function addChatMessage(text, own = false, messageId = null) {
 
   bubble.textContent = text;
 
+  // Message time
+  const time = document.createElement("span");
+  time.className = "message-time";
+  time.textContent = new Date().toLocaleTimeString([], {
+    hour: "2-digit",
+    minute: "2-digit"
+  });
+
+  // Reaction display
+  const reactionDisplay = document.createElement("div");
+  reactionDisplay.className = "reaction-display";
+
+  // Emoji picker
+  const emojiBar = document.createElement("div");
+  emojiBar.className = "emoji-picker";
+  emojiBar.style.display = "none";
+
+  reactionEmojis.forEach((emoji) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = emoji;
+    button.className = "reaction-button";
+
+    button.addEventListener("click", (event) => {
+      event.stopPropagation();
+
+      if (!isMatched) return;
+
+      socket.emit("message-reaction", {
+        messageId: id,
+        emoji: emoji
+      });
+
+      emojiBar.style.display = "none";
+    });
+
+    emojiBar.appendChild(button);
+  });
+
+  bubble.addEventListener("click", () => {
+    const isOpen = emojiBar.style.display === "flex";
+
+    document.querySelectorAll(".emoji-picker").forEach((bar) => {
+      bar.style.display = "none";
+    });
+
+    emojiBar.style.display = isOpen ? "none" : "flex";
+  });
+
+  container.appendChild(bubble);
+  container.appendChild(time);
+  container.appendChild(emojiBar);
+  container.appendChild(reactionDisplay);
+
+  row.appendChild(container);
+  messages.appendChild(row);
+
+  messageElements.set(id, reactionDisplay);
+
+  messages.scrollTop = messages.scrollHeight;
+}
+  const id = messageId || (
+    Date.now().toString() +
+    Math.random().toString(36).slice(2)
+  );
+
+  const row = document.createElement("div");
+  row.className = own ? "message-row own" : "message-row";
+
+  const container = document.createElement("div");
+  container.className = "message-container";
+  container.dataset.messageId = id;
+
+  const bubble = document.createElement("div");
+  bubble.className = own
+    ? "message-bubble own-bubble"
+    : "message-bubble";
+
+  bubble.textContent = text;
+
   // Reaction display
   const reactionDisplay = document.createElement("div");
   reactionDisplay.className = "reaction-display";
