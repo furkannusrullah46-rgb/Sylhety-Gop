@@ -17,14 +17,23 @@ app.get("/", (req, res) => {
 let waitingUser = null;
 const partners = new Map();
 
+function updateOnlineUsers() {
+  io.emit("online-users", io.engine.clientsCount);
+}
+
 io.on("connection", (socket) => {
   console.log("Connected:", socket.id);
+
+  updateOnlineUsers();
 
   socket.on("find-partner", () => {
     if (partners.has(socket.id)) return;
 
-    if (waitingUser && waitingUser.connected &&
-        waitingUser.id !== socket.id) {
+    if (
+      waitingUser &&
+      waitingUser.connected &&
+      waitingUser.id !== socket.id
+    ) {
       const partner = waitingUser;
       waitingUser = null;
 
@@ -41,9 +50,11 @@ io.on("connection", (socket) => {
 
   socket.on("chat-message", (message) => {
     const partnerId = partners.get(socket.id);
+
     if (!partnerId || typeof message !== "string") return;
 
     const cleanMessage = message.trim().slice(0, 1000);
+
     if (!cleanMessage) return;
 
     io.to(partnerId).emit("chat-message", cleanMessage);
@@ -55,6 +66,7 @@ io.on("connection", (socket) => {
     if (partnerId) {
       partners.delete(partnerId);
       partners.delete(socket.id);
+
       io.to(partnerId).emit("partner-left");
     }
 
@@ -66,28 +78,29 @@ io.on("connection", (socket) => {
   });
 
   socket.on("report-user", (reason) => {
-  const partnerId = partners.get(socket.id);
+    const partnerId = partners.get(socket.id);
 
-  if (!partnerId) return;
+    if (!partnerId) return;
 
-  const allowedReasons = [
-    "Abusive behavior",
-    "Harassment",
-    "Inappropriate content",
-    "Spam",
-    "Other"
-  ];
+    const allowedReasons = [
+      "Abusive behavior",
+      "Harassment",
+      "Inappropriate content",
+      "Spam",
+      "Other"
+    ];
 
-  if (!allowedReasons.includes(reason)) return;
+    if (!allowedReasons.includes(reason)) return;
 
-  console.log("User report:", {
-    reportedUser: partnerId,
-    reason: reason,
-    time: new Date().toISOString()
+    console.log("User report:", {
+      reportedUser: partnerId,
+      reason: reason,
+      time: new Date().toISOString()
+    });
+
+    socket.emit("report-submitted");
   });
 
-  socket.emit("report-submitted");
-});
   socket.on("disconnect", () => {
     if (waitingUser?.id === socket.id) {
       waitingUser = null;
@@ -98,8 +111,13 @@ io.on("connection", (socket) => {
     if (partnerId) {
       partners.delete(partnerId);
       partners.delete(socket.id);
+
       io.to(partnerId).emit("partner-left");
     }
+
+    updateOnlineUsers();
+
+    console.log("Disconnected:", socket.id);
   });
 });
 
