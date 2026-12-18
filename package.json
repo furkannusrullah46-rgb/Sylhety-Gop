@@ -1,0 +1,14 @@
+
+{
+  "name": "sylhety-gop",
+  "version": "1.0.0",
+  "description": "Sylhety Gop Anonymous Random Chat",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "socket.io": "^4.8.1"
+  }
+}
