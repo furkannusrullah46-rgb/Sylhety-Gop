@@ -14,11 +14,69 @@ app.get("/", (req, res) => {
   res.sendFile(path.join(__dirname, "index.html"));
 });
 
+let waitingUser = null;
+const partners = new Map();
+
 io.on("connection", (socket) => {
-  console.log("User connected:", socket.id);
+  console.log("Connected:", socket.id);
+
+  socket.on("find-partner", () => {
+    if (partners.has(socket.id)) return;
+
+    if (waitingUser && waitingUser.connected &&
+        waitingUser.id !== socket.id) {
+      const partner = waitingUser;
+      waitingUser = null;
+
+      partners.set(socket.id, partner.id);
+      partners.set(partner.id, socket.id);
+
+      socket.emit("matched");
+      partner.emit("matched");
+    } else {
+      waitingUser = socket;
+      socket.emit("searching");
+    }
+  });
+
+  socket.on("chat-message", (message) => {
+    const partnerId = partners.get(socket.id);
+    if (!partnerId || typeof message !== "string") return;
+
+    const cleanMessage = message.trim().slice(0, 1000);
+    if (!cleanMessage) return;
+
+    io.to(partnerId).emit("chat-message", cleanMessage);
+  });
+
+  socket.on("next-partner", () => {
+    const partnerId = partners.get(socket.id);
+
+    if (partnerId) {
+      partners.delete(partnerId);
+      partners.delete(socket.id);
+      io.to(partnerId).emit("partner-left");
+    }
+
+    if (waitingUser?.id === socket.id) {
+      waitingUser = null;
+    }
+
+    socket.emit("partner-left");
+  });
 
   socket.on("disconnect", () => {
-    console.log("User disconnected:", socket.id);
+    if (waitingUser?.id === socket.id) {
+      waitingUser = null;
+    }
+
+    const partnerId = partners.get(socket.id);
+
+    if (partnerId) {
+      partners.delete(partnerId);
+      partners.delete(socket.id);
+      io.to(partnerId).emit("partner-left");
+    }
   });
 });
 
