@@ -7,7 +7,7 @@ const statusText = document.getElementById("status");
 const messages = document.getElementById("messages");
 const chatForm = document.getElementById("chatForm");
 const messageInput = document.getElementById("messageInput");
-
+const reportBtn = document.getElementById("reportBtn");
 let isMatched = false;
 
 function showMessage(text) {
