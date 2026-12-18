@@ -83,34 +83,36 @@ io.on("connection", (socket) => {
 
   // Chat Message
   socket.on("chat-message", (data) => {
-    // Typing Indicator
-socket.on("typing", (isTyping) => {
-  const partnerId = partners.get(socket.id);
+    if (!data || typeof data.text !== "string") return;
 
-  if (!partnerId) return;
+    if (
+      typeof data.messageId !== "string" ||
+      data.messageId.length > 100
+    ) return;
 
-  io.to(partnerId).emit("partner-typing", Boolean(isTyping));
-});
-  if (!data || typeof data.text !== "string") return;
+    const cleanMessage = data.text.trim();
 
-  if (
-    typeof data.messageId !== "string" ||
-    data.messageId.length > 100
-  ) return;
+    if (!cleanMessage || cleanMessage.length > 1000) return;
 
-  const cleanMessage = data.text.trim();
+    const partnerId = partners.get(socket.id);
 
-  if (!cleanMessage || cleanMessage.length > 1000) return;
+    if (!partnerId) return;
 
-  const partnerId = partners.get(socket.id);
-
-  if (!partnerId) return;
-
-  io.to(partnerId).emit("chat-message", {
-    messageId: data.messageId,
-    text: cleanMessage
+    io.to(partnerId).emit("chat-message", {
+      messageId: data.messageId,
+      text: cleanMessage
+    });
   });
-});
+
+  // Typing Indicator
+  socket.on("typing", (isTyping) => {
+    const partnerId = partners.get(socket.id);
+
+    if (!partnerId) return;
+
+    io.to(partnerId).emit("partner-typing", Boolean(isTyping));
+  });
+
   // Message Emoji Reaction
   socket.on("message-reaction", (data) => {
     const allowedEmojis = ["❤️", "😂", "😍", "😢", "🔥"];
