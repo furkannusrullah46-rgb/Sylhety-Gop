@@ -1,128 +1,170 @@
 
 const express = require("express");
 const http = require("http");
-const path = require("path");
 const { Server } = require("socket.io");
 
 const app = express();
 const server = http.createServer(app);
 const io = new Server(server);
 
-app.use(express.static(__dirname));
+const PORT = process.env.PORT || 10000;
 
-app.get("/", (req, res) => {
-  res.sendFile(path.join(__dirname, "index.html"));
-});
+app.use(express.static(__dirname));
 
 let waitingUser = null;
 const partners = new Map();
 
+// Website
+app.get("/", (req, res) => {
+  res.sendFile(__dirname + "/index.html");
+});
+
+// Online Users
 function updateOnlineUsers() {
   io.emit("online-users", io.engine.clientsCount);
 }
 
+// Remove Chat Connection
+function removePartner(socketId) {
+  const partnerId = partners.get(socketId);
+
+  if (partnerId) {
+    partners.delete(partnerId);
+    partners.delete(socketId);
+
+    io.to(partnerId).emit("partner-left");
+  }
+}
+
+// Find New Partner
+function findPartner(socket) {
+  if (partners.has(socket.id)) return;
+
+  if (waitingUser === socket.id) return;
+
+  if (waitingUser && !partners.has(waitingUser)) {
+    const partnerId = waitingUser;
+    waitingUser = null;
+
+    partners.set(socket.id, partnerId);
+    partners.set(partnerId, socket.id);
+
+    io.to(socket.id).emit("matched");
+    io.to(partnerId).emit("matched");
+
+  } else {
+    waitingUser = socket.id;
+    socket.emit("searching");
+  }
+}
+
+// Socket Connection
 io.on("connection", (socket) => {
-  console.log("Connected:", socket.id);
+
+  console.log("User connected:", socket.id);
 
   updateOnlineUsers();
 
+  // Find Partner
   socket.on("find-partner", () => {
-    if (partners.has(socket.id)) return;
-
-    if (
-      waitingUser &&
-      waitingUser.connected &&
-      waitingUser.id !== socket.id
-    ) {
-      const partner = waitingUser;
-      waitingUser = null;
-
-      partners.set(socket.id, partner.id);
-      partners.set(partner.id, socket.id);
-
-      socket.emit("matched");
-      partner.emit("matched");
-    } else {
-      waitingUser = socket;
-      socket.emit("searching");
-    }
+    findPartner(socket);
   });
 
-  socket.on("chat-message", (message) => {
-    const partnerId = partners.get(socket.id);
-
-    if (!partnerId || typeof message !== "string") return;
-
-    const cleanMessage = message.trim().slice(0, 1000);
-
-    if (!cleanMessage) return;
-
-    io.to(partnerId).emit("chat-message", cleanMessage);
-  });
-
+  // Next Partner
   socket.on("next-partner", () => {
-    const partnerId = partners.get(socket.id);
-
-    if (partnerId) {
-      partners.delete(partnerId);
-      partners.delete(socket.id);
-
-      io.to(partnerId).emit("partner-left");
-    }
-
-    if (waitingUser?.id === socket.id) {
+    if (waitingUser === socket.id) {
       waitingUser = null;
     }
+
+    removePartner(socket.id);
 
     socket.emit("partner-left");
   });
 
-  socket.on("report-user", (reason) => {
+  // Chat Message
+  socket.on("chat-message", (message) => {
+    if (typeof message !== "string") return;
+
+    const cleanMessage = message.trim();
+
+    if (!cleanMessage || cleanMessage.length > 1000) return;
+
     const partnerId = partners.get(socket.id);
 
     if (!partnerId) return;
 
+    io.to(partnerId).emit("chat-message", cleanMessage);
+  });
+
+  // Message Emoji Reaction
+  socket.on("message-reaction", (data) => {
+    const allowedEmojis = ["❤️", "😂", "😍", "😢", "🔥"];
+
+    if (!data || !allowedEmojis.includes(data.emoji)) {
+      return;
+    }
+
+    if (
+      typeof data.messageId !== "string" ||
+      data.messageId.length > 100
+    ) {
+      return;
+    }
+
+    const partnerId = partners.get(socket.id);
+
+    if (!partnerId) return;
+
+    const reactionData = {
+      messageId: data.messageId,
+      emoji: data.emoji
+    };
+
+    io.to(partnerId).emit("message-reaction", reactionData);
+    socket.emit("message-reaction", reactionData);
+  });
+
+  // Report User
+  socket.on("report-user", (reason) => {
     const allowedReasons = [
-      "Abusive behavior",
-      "Harassment",
-      "Inappropriate content",
-      "Spam",
-      "Other"
+      "খারাপ ব্যবহার",
+      "অশালীন মেসেজ",
+      "হয়রানি",
+      "স্প্যাম",
+      "অন্যান্য"
     ];
 
     if (!allowedReasons.includes(reason)) return;
 
-    console.log("User report:", {
+    const partnerId = partners.get(socket.id);
+
+    if (!partnerId) return;
+
+    console.log("User Reported:", {
+      reporter: socket.id,
       reportedUser: partnerId,
-      reason: reason,
-      time: new Date().toISOString()
+      reason: reason
     });
 
     socket.emit("report-submitted");
   });
 
+  // Disconnect
   socket.on("disconnect", () => {
-    if (waitingUser?.id === socket.id) {
+    console.log("User disconnected:", socket.id);
+
+    if (waitingUser === socket.id) {
       waitingUser = null;
     }
 
-    const partnerId = partners.get(socket.id);
-
-    if (partnerId) {
-      partners.delete(partnerId);
-      partners.delete(socket.id);
-
-      io.to(partnerId).emit("partner-left");
-    }
+    removePartner(socket.id);
 
     updateOnlineUsers();
-
-    console.log("Disconnected:", socket.id);
   });
+
 });
 
-const PORT = process.env.PORT || 10000;
-
+// Start Server
 server.listen(PORT, "0.0.0.0", () => {
-  console.log("Sylhety Gop running on port " + PORT);
+  console.log("Sylhety Gop server running on port " + PORT);
 });
