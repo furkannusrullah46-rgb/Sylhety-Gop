@@ -8,6 +8,7 @@ const messages = document.getElementById("messages");
 const chatForm = document.getElementById("chatForm");
 const messageInput = document.getElementById("messageInput");
 const reportBtn = document.getElementById("reportBtn");
+const onlineUsers = document.getElementById("onlineUsers");
 let isMatched = false;
 
 function showMessage(text) {
@@ -114,4 +115,7 @@ reportBtn.addEventListener("click", () => {
 
 socket.on("report-submitted", () => {
   alert("আপনার রিপোর্ট জমা হয়েছে। ধন্যবাদ!");
+});
+socket.on("online-users", (count) => {
+  onlineUsers.textContent = count;
 });
