@@ -2,7 +2,12 @@
 const express = require("express");
 const http = require("http");
 const { Server } = require("socket.io");
+const { Pool } = require("pg");
 
+const pool = new Pool({
+  connectionString: process.env.DATABASE_URL,
+  ssl: { rejectUnauthorized: false }
+});
 const app = express();
 const server = http.createServer(app);
 const io = new Server(server);
@@ -10,7 +15,32 @@ const io = new Server(server);
 const PORT = process.env.PORT || 10000;
 
 app.use(express.static(__dirname));
+// Create Database Tables
+async function setupDatabase() {
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS site_stats (
+      id SERIAL PRIMARY KEY,
+      total_users BIGINT DEFAULT 0,
+      total_messages BIGINT DEFAULT 0,
+      total_chats BIGINT DEFAULT 0
+    );
+  `);
 
+  await pool.query(`
+    INSERT INTO site_stats (id)
+    VALUES (1)
+    ON CONFLICT (id) DO NOTHING;
+  `);
+await pool.query(`
+  CREATE TABLE IF NOT EXISTS message_events (
+    id SERIAL PRIMARY KEY,
+    created_at TIMESTAMPTZ DEFAULT NOW()
+  );
+`);
+  console.log("Database tables ready");
+}
+
+setupDatabase().catch(console.error);
 let waitingUser = null;
 const partners = new Map();
 
@@ -48,6 +78,11 @@ function findPartner(socket) {
 
     partners.set(socket.id, partnerId);
     partners.set(partnerId, socket.id);
+    pool.query(
+  "UPDATE site_stats SET total_chats = total_chats + 1 WHERE id = 1"
+).catch(error => {
+  console.error("Chat count error:", error);
+});
 
     io.to(socket.id).emit("matched");
     io.to(partnerId).emit("matched");
@@ -62,7 +97,11 @@ function findPartner(socket) {
 io.on("connection", (socket) => {
 
   console.log("User connected:", socket.id);
-
+pool.query(
+  "UPDATE site_stats SET total_users = total_users + 1 WHERE id = 1"
+).catch(error => {
+  console.error("User count error:", error);
+});
   updateOnlineUsers();
 
   // Find Partner
@@ -81,8 +120,40 @@ io.on("connection", (socket) => {
     socket.emit("partner-left");
   });
 
-  // Chat Message
-  socket.on("chat-message", (data) => {
+// Chat Message
+socket.on("chat-message", async (data) => {
+  if (!data || typeof data.text !== "string") return;
+
+  if (
+    typeof data.messageId !== "string" ||
+    data.messageId.length > 100
+  ) return;
+
+  const cleanMessage = data.text.trim();
+
+  if (!cleanMessage || cleanMessage.length > 1000) return;
+
+  const partnerId = partners.get(socket.id);
+
+  if (!partnerId) return;
+
+  try {
+    await pool.query(
+      "UPDATE site_stats SET total_messages = total_messages + 1 WHERE id = 1"
+    );
+
+    await pool.query(
+      "INSERT INTO message_events DEFAULT VALUES"
+    );
+
+    io.to(partnerId).emit("chat-message", {
+      messageId: data.messageId,
+      text: cleanMessage
+    });
+  } catch (error) {
+    console.error("Message database error:", error);
+  }
+});
     if (!data || typeof data.text !== "string") return;
 
     if (
