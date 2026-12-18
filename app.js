@@ -14,6 +14,7 @@ const onlineUsers = document.getElementById("onlineUsers");
 
 let isMatched = false;
 let isSearching = false;
+let waitingForNext = false;
 
 function showMessage(text) {
   messages.innerHTML = "";
@@ -26,15 +27,19 @@ function showMessage(text) {
 }
 
 function addChatMessage(text, own = false) {
-  const p = document.createElement("p");
+  const row = document.createElement("div");
+  row.className = own ? "message-row own" : "message-row";
 
-  p.textContent = text;
-  p.style.padding = "10px";
-  p.style.margin = "8px 0";
-  p.style.background = own ? "#2563eb" : "#475569";
-  p.style.borderRadius = "8px";
+  const bubble = document.createElement("div");
+  bubble.className = own
+    ? "message-bubble own-bubble"
+    : "message-bubble";
 
-  messages.appendChild(p);
+  bubble.textContent = text;
+
+  row.appendChild(bubble);
+  messages.appendChild(row);
+
   messages.scrollTop = messages.scrollHeight;
 }
 
@@ -50,38 +55,52 @@ function resetChat() {
   messageInput.value = "";
 }
 
-startBtn.addEventListener("click", () => {
-  if (isMatched || isSearching) return;
+function startSearching() {
+  isMatched = false;
+  isSearching = true;
 
   startBtn.disabled = true;
   nextBtn.disabled = false;
-
-  isSearching = true;
+  reportBtn.disabled = true;
+  disconnectBtn.disabled = true;
 
   statusText.textContent = "নতুন বন্ধু খোঁজা হচ্ছে...";
   showMessage("একজন নতুন বন্ধুর জন্য অপেক্ষা করুন...");
 
   socket.emit("find-partner");
+}
+
+// Start Chat
+startBtn.addEventListener("click", () => {
+  if (isMatched || isSearching) return;
+
+  startSearching();
 });
 
+// Next Chat
 nextBtn.addEventListener("click", () => {
+  if (!isMatched) return;
+
+  waitingForNext = true;
+
   isMatched = false;
   isSearching = true;
 
+  nextBtn.disabled = true;
   reportBtn.disabled = true;
   disconnectBtn.disabled = true;
-  nextBtn.disabled = false;
-
   messageInput.value = "";
 
   statusText.textContent = "নতুন বন্ধু খোঁজা হচ্ছে...";
   showMessage("নতুন বন্ধুর জন্য অপেক্ষা করুন...");
 
   socket.emit("next-partner");
-  socket.emit("find-partner");
 });
 
+// Disconnect
 disconnectBtn.addEventListener("click", () => {
+  waitingForNext = false;
+
   socket.emit("next-partner");
 
   resetChat();
@@ -90,32 +109,40 @@ disconnectBtn.addEventListener("click", () => {
   showMessage("চ্যাট শেষ হয়েছে। আবার শুরু করতে Start Chat চাপুন।");
 });
 
+// Report
 reportBtn.addEventListener("click", () => {
   if (!isMatched) return;
 
   const choice = prompt(
-    "Report reason:\n" +
-    "1. Abusive behavior\n" +
-    "2. Harassment\n" +
-    "3. Inappropriate content\n" +
-    "4. Spam\n" +
-    "5. Other\n\n" +
-    "Enter 1-5:"
+    "রিপোর্ট করার কারণ লিখুন:\n" +
+    "1. খারাপ ব্যবহার\n" +
+    "2. অশালীন মেসেজ\n" +
+    "3. হয়রানি\n" +
+    "4. স্প্যাম\n" +
+    "5. অন্যান্য"
   );
 
+  if (!choice) return;
+
   const reasons = {
-    "1": "Abusive behavior",
-    "2": "Harassment",
-    "3": "Inappropriate content",
-    "4": "Spam",
-    "5": "Other"
+    "1": "খারাপ ব্যবহার",
+    "2": "অশালীন মেসেজ",
+    "3": "হয়রানি",
+    "4": "স্প্যাম",
+    "5": "অন্যান্য"
   };
 
-  if (!reasons[choice]) return;
+  const reason = reasons[choice.trim()];
 
-  socket.emit("report-user", reasons[choice]);
+  if (!reason) {
+    alert("সঠিক নম্বর নির্বাচন করুন।");
+    return;
+  }
+
+  socket.emit("report-user", reason);
 });
 
+// Send Message
 chatForm.addEventListener("submit", (event) => {
   event.preventDefault();
 
@@ -124,7 +151,7 @@ chatForm.addEventListener("submit", (event) => {
   if (!message) return;
 
   if (!isMatched) {
-    statusText.textContent = "আগে একজন বন্ধুর সঙ্গে যুক্ত হন।";
+    alert("আগে একজন বন্ধুর সঙ্গে কানেক্ট হন।");
     return;
   }
 
@@ -135,17 +162,15 @@ chatForm.addEventListener("submit", (event) => {
   messageInput.value = "";
 });
 
+// Searching
 socket.on("searching", () => {
   isSearching = true;
-  isMatched = false;
-
-  startBtn.disabled = true;
-  nextBtn.disabled = false;
-
-  statusText.textContent = "একজন বন্ধুর জন্য অপেক্ষা করুন...";
+  statusText.textContent = "নতুন বন্ধু খোঁজা হচ্ছে...";
 });
 
+// Matched
 socket.on("matched", () => {
+  waitingForNext = false;
   isMatched = true;
   isSearching = false;
 
@@ -154,34 +179,46 @@ socket.on("matched", () => {
   reportBtn.disabled = false;
   disconnectBtn.disabled = false;
 
-  statusText.textContent = "বন্ধু পাওয়া গেছে! এখন কথা বলুন।";
+  statusText.textContent = "একজন নতুন বন্ধু যুক্ত হয়েছেন!";
 
-  showMessage("চ্যাট শুরু হয়েছে ❤️");
+  showMessage("চ্যাট শুরু হয়েছে। বন্ধুকে হ্যালো বলুন!");
 });
 
+// Partner Left
 socket.on("partner-left", () => {
+  if (waitingForNext) {
+    waitingForNext = false;
+    startSearching();
+    return;
+  }
+
   resetChat();
 
   statusText.textContent = "অন্য ব্যবহারকারী চলে গেছেন।";
+
   showMessage("বন্ধু চলে গেছেন। আবার Start Chat চাপুন।");
 });
 
+// Receive Message
 socket.on("chat-message", (message) => {
-  addChatMessage(message);
+  addChatMessage(message, false);
 });
 
+// Report Submitted
 socket.on("report-submitted", () => {
-  alert("আপনার রিপোর্ট জমা হয়েছে। ধন্যবাদ!");
+  alert("আপনার রিপোর্ট গ্রহণ করা হয়েছে। ধন্যবাদ!");
 });
 
+// Online Users
 socket.on("online-users", (count) => {
   if (onlineUsers) {
     onlineUsers.textContent = count;
   }
 });
 
+// Connection
 socket.on("connect", () => {
-  statusText.textContent = "সার্ভারের সঙ্গে সংযুক্ত হয়েছে।";
+  console.log("Connected to Sylhety Gop server");
 });
 
 socket.on("connect_error", () => {
