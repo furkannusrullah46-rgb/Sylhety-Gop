@@ -233,3 +233,49 @@ button:disabled {
   line-height: 1.5;
   word-break: break-word;
 }
+
+/* Messenger Style Chat */
+
+#messages {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 15px;
+  overflow-y: auto;
+}
+
+.message-row {
+  display: flex;
+  justify-content: flex-start;
+  width: 100%;
+}
+
+.message-row.own {
+  justify-content: flex-end;
+}
+
+.message-bubble {
+  background: #334155;
+  color: white;
+  padding: 10px 14px;
+  border-radius: 18px 18px 18px 5px;
+  max-width: 75%;
+  width: fit-content;
+  font-size: 14px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.own-bubble {
+  background: #1877f2;
+  border-radius: 18px 18px 5px 18px;
+}
+
+#messages .empty {
+  text-align: center;
+  color: #94a3b8;
+  background: transparent;
+  max-width: 100%;
+  margin: auto;
+}
