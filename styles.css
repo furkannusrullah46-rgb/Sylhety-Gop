@@ -337,3 +337,26 @@ button:disabled {
 .message-row.own .reaction-display {
   align-self: flex-end;
 }
+.message-container {
+  width: fit-content;
+  max-width: 85%;
+  min-width: 0;
+}
+
+.message-bubble {
+  display: inline-block;
+  width: fit-content;
+  max-width: 100%;
+  min-width: 40px;
+  white-space: pre-wrap;
+  word-break: normal;
+  overflow-wrap: break-word;
+  line-height: 1.5;
+  padding: 10px 14px;
+  box-sizing: border-box;
+}
+
+.message-row {
+  width: 100%;
+  min-width: 0;
+}
