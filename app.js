@@ -233,7 +233,31 @@ reportBtn.addEventListener("click", () => {
 
   socket.emit("report-user", reason);
 });
+// Typing Indicator
+let typingTimeout;
 
+messageInput.addEventListener("input", () => {
+  if (!isMatched) return;
+
+  socket.emit("typing", true);
+
+  clearTimeout(typingTimeout);
+
+  typingTimeout = setTimeout(() => {
+    socket.emit("typing", false);
+  }, 1000);
+});
+
+// Receive typing status
+socket.on("partner-typing", (isTyping) => {
+  const typingStatus = document.getElementById("typingStatus");
+
+  if (!typingStatus) return;
+
+  typingStatus.textContent = isTyping
+    ? "বন্ধু লিখছে..."
+    : "";
+});
 // Send message
 chatForm.addEventListener("submit", (event) => {
   event.preventDefault();
