@@ -8,6 +8,7 @@ const messages = document.getElementById("messages");
 const chatForm = document.getElementById("chatForm");
 const messageInput = document.getElementById("messageInput");
 const reportBtn = document.getElementById("reportBtn");
+const reportBtn = document.getElementById("reportBtn");
 let isMatched = false;
 
 function showMessage(text) {
@@ -57,13 +58,13 @@ socket.on("searching", () => {
   statusText.textContent = "একজন বন্ধুর জন্য অপেক্ষা করুন...";
 });
 
-socket.on("matched", () => {
+socket.on("matched", () => {reportBtn.disabled = false;
   isMatched = true;
   statusText.textContent = "বন্ধু পাওয়া গেছে! এখন কথা বলুন।";
   showMessage("চ্যাট শুরু হয়েছে ❤️");
 });
 
-socket.on("partner-left", () => {
+socket.on("partner-left", () => {reportBtn.disabled = true;
   isMatched = false;
   statusText.textContent = "অন্য ব্যবহারকারী চলে গেছেন। Next চাপুন।";
   showMessage("বন্ধু চলে গেছেন।");
@@ -93,4 +94,25 @@ socket.on("chat-message", (message) => {
 
 socket.on("connect_error", () => {
   statusText.textContent = "সার্ভারের সঙ্গে সংযোগ হচ্ছে না।";
+});
+reportBtn.addEventListener("click", () => {
+  const choice = prompt(
+    "Report reason:\n1. Abusive behavior\n2. Harassment\n3. Inappropriate content\n4. Spam\n5. Other\n\nEnter 1-5:"
+  );
+
+  const reasons = {
+    "1": "Abusive behavior",
+    "2": "Harassment",
+    "3": "Inappropriate content",
+    "4": "Spam",
+    "5": "Other"
+  };
+
+  if (!reasons[choice]) return;
+
+  socket.emit("report-user", reasons[choice]);
+});
+
+socket.on("report-submitted", () => {
+  alert("আপনার রিপোর্ট জমা হয়েছে। ধন্যবাদ!");
 });
