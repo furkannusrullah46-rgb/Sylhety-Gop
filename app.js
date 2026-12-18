@@ -1,4 +1,6 @@
 
+const socket = io();
+
 const startBtn = document.getElementById("startBtn");
 const nextBtn = document.getElementById("nextBtn");
 const statusText = document.getElementById("status");
@@ -6,26 +8,65 @@ const messages = document.getElementById("messages");
 const chatForm = document.getElementById("chatForm");
 const messageInput = document.getElementById("messageInput");
 
-let isSearching = false;
+let isMatched = false;
+
+function showMessage(text) {
+  messages.innerHTML = "";
+
+  const p = document.createElement("p");
+  p.className = "empty";
+  p.textContent = text;
+
+  messages.appendChild(p);
+}
+
+function addChatMessage(text, own = false) {
+  const p = document.createElement("p");
+  p.textContent = text;
+  p.style.padding = "10px";
+  p.style.margin = "8px 0";
+  p.style.background = own ? "#2563eb" : "#475569";
+  p.style.borderRadius = "8px";
+
+  messages.appendChild(p);
+  messages.scrollTop = messages.scrollHeight;
+}
 
 startBtn.addEventListener("click", () => {
-  isSearching = true;
   startBtn.disabled = true;
   nextBtn.disabled = false;
+  isMatched = false;
 
-  statusText.textContent =
-    "একজন নতুন বন্ধুকে খোঁজা হচ্ছে...";
-
-  messages.innerHTML =
-    '<p class="empty">অন্য একজন ব্যবহারকারীর জন্য অপেক্ষা করুন।</p>';
+  statusText.textContent = "নতুন বন্ধু খোঁজা হচ্ছে...";
+  showMessage("অপেক্ষা করুন...");
+  socket.emit("find-partner");
 });
 
 nextBtn.addEventListener("click", () => {
-  statusText.textContent =
-    "নতুন বন্ধুকে খোঁজা হচ্ছে...";
+  isMatched = false;
+  messageInput.value = "";
 
-  messages.innerHTML =
-    '<p class="empty">নতুন বন্ধুর জন্য অপেক্ষা করুন।</p>';
+  statusText.textContent = "নতুন বন্ধু খোঁজা হচ্ছে...";
+  showMessage("নতুন বন্ধুর জন্য অপেক্ষা করুন...");
+
+  socket.emit("next-partner");
+  socket.emit("find-partner");
+});
+
+socket.on("searching", () => {
+  statusText.textContent = "একজন বন্ধুর জন্য অপেক্ষা করুন...";
+});
+
+socket.on("matched", () => {
+  isMatched = true;
+  statusText.textContent = "বন্ধু পাওয়া গেছে! এখন কথা বলুন।";
+  showMessage("চ্যাট শুরু হয়েছে ❤️");
+});
+
+socket.on("partner-left", () => {
+  isMatched = false;
+  statusText.textContent = "অন্য ব্যবহারকারী চলে গেছেন। Next চাপুন।";
+  showMessage("বন্ধু চলে গেছেন।");
 });
 
 chatForm.addEventListener("submit", (event) => {
@@ -35,22 +76,21 @@ chatForm.addEventListener("submit", (event) => {
 
   if (!message) return;
 
-  if (!isSearching) {
-    statusText.textContent =
-      "প্রথমে Start Chat চাপুন।";
+  if (!isMatched) {
+    statusText.textContent = "আগে একজন বন্ধুর সঙ্গে যুক্ত হন।";
     return;
   }
 
-  const messageElement = document.createElement("p");
-  messageElement.textContent = message;
-  messageElement.style.padding = "10px";
-  messageElement.style.margin = "8px 0";
-  messageElement.style.background = "#2563eb";
-  messageElement.style.borderRadius = "8px";
-
-  messages.appendChild(messageElement);
+  socket.emit("chat-message", message);
+  addChatMessage(message, true);
 
   messageInput.value = "";
-  messages.scrollTop = messages.scrollHeight;
 });
 
+socket.on("chat-message", (message) => {
+  addChatMessage(message);
+});
+
+socket.on("connect_error", () => {
+  statusText.textContent = "সার্ভারের সঙ্গে সংযোগ হচ্ছে না।";
+});
