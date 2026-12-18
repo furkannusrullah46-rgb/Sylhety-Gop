@@ -82,20 +82,27 @@ io.on("connection", (socket) => {
   });
 
   // Chat Message
-  socket.on("chat-message", (message) => {
-    if (typeof message !== "string") return;
+  socket.on("chat-message", (data) => {
+  if (!data || typeof data.text !== "string") return;
 
-    const cleanMessage = message.trim();
+  if (
+    typeof data.messageId !== "string" ||
+    data.messageId.length > 100
+  ) return;
 
-    if (!cleanMessage || cleanMessage.length > 1000) return;
+  const cleanMessage = data.text.trim();
 
-    const partnerId = partners.get(socket.id);
+  if (!cleanMessage || cleanMessage.length > 1000) return;
 
-    if (!partnerId) return;
+  const partnerId = partners.get(socket.id);
 
-    io.to(partnerId).emit("chat-message", cleanMessage);
+  if (!partnerId) return;
+
+  io.to(partnerId).emit("chat-message", {
+    messageId: data.messageId,
+    text: cleanMessage
   });
-
+});
   // Message Emoji Reaction
   socket.on("message-reaction", (data) => {
     const allowedEmojis = ["❤️", "😂", "😍", "😢", "🔥"];
