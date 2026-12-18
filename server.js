@@ -83,6 +83,14 @@ io.on("connection", (socket) => {
 
   // Chat Message
   socket.on("chat-message", (data) => {
+    // Typing Indicator
+socket.on("typing", (isTyping) => {
+  const partnerId = partners.get(socket.id);
+
+  if (!partnerId) return;
+
+  io.to(partnerId).emit("partner-typing", Boolean(isTyping));
+});
   if (!data || typeof data.text !== "string") return;
 
   if (
