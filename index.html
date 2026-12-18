@@ -4,6 +4,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0f172a">
+  <meta name="description" content="Sylhety Gop - Anonymous Random Chat">
   <title>Sylhety Gop - Anonymous Chat</title>
   <link rel="stylesheet" href="styles.css">
 </head>
@@ -12,19 +14,25 @@
   <header class="header">
     <h1>Sylhety Gop</h1>
     <p>নতুন মানুষের সঙ্গে, নতুন কথা।</p>
+
     <p class="online-counter">
-  🟢 Online Users: <span id="onlineUsers">0</span>
-</p>
+      🟢 Online Users: <span id="onlineUsers">0</span>
+    </p>
   </header>
 
   <main class="container">
+
     <section class="welcome">
       <h2>Anonymous Random Chat</h2>
       <p>অচেনা মানুষের সঙ্গে বন্ধুত্বপূর্ণ কথোপকথন শুরু করুন।</p>
-      <button id="startBtn">Start Chat</button>
-      <button id="nextBtn" disabled>Next</button>
-      <button id="disconnectBtn" disabled>Disconnect</button>
-      <button id="reportBtn" disabled>Report</button>
+
+      <div class="chat-buttons">
+        <button id="startBtn">Start Chat</button>
+        <button id="nextBtn" disabled>Next</button>
+        <button id="reportBtn" disabled>Report</button>
+        <button id="disconnectBtn" disabled>Disconnect</button>
+      </div>
+
       <p id="status">চ্যাট শুরু করতে Start Chat চাপুন।</p>
     </section>
 
@@ -32,20 +40,29 @@
       <div id="messages">
         <p class="empty">আপনার কথোপকথন এখানে দেখা যাবে।</p>
       </div>
+
       <form id="chatForm">
-        <input id="messageInput" type="text"
-          placeholder="আপনার মেসেজ লিখুন..." autocomplete="off">
+        <input
+          id="messageInput"
+          type="text"
+          placeholder="আপনার মেসেজ লিখুন..."
+          autocomplete="off"
+          maxlength="1000"
+        >
         <button type="submit">Send</button>
       </form>
     </section>
+
   </main>
 
   <footer class="footer">
     <p>Developed with ❤️ by <strong>Furkan Nusrullah</strong></p>
     <span>Founder &amp; Developer</span>
+    <p class="safety-note">Be kind. Respect everyone. Stay safe.</p>
   </footer>
 
   <script src="/socket.io/socket.io.js"></script>
-<script src="app.js"></script>
+  <script src="app.js"></script>
+
 </body>
 </html>
